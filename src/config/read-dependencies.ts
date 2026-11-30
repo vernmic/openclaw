@@ -17,6 +17,8 @@ const otherReaders = {
   browser: true,
   ui: true,
   commands: true,
+  // net.tcpKeepAlive is read by the transport layer only (fork carry: TCP keep-alive by host suffix).
+  net: true,
   // refreshConfigReloadSkills publishes command eligibility after every commit,
   // including arbitrary requires.config paths; metadata consumes its skills version.
   skills: true,
