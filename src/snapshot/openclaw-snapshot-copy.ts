@@ -90,7 +90,8 @@ export async function createOpenClawSnapshotCopy(params: {
       },
       validate:
         identity.role === "global"
-          ? (database, pathname) => assertOpenClawStateDatabaseForMaintenance(database, { pathname })
+          ? (database, pathname) =>
+              assertOpenClawStateDatabaseForMaintenance(database, { pathname })
           : identity.role === "agent"
             ? (database, pathname) =>
                 assertOpenClawAgentDatabaseForMaintenance(database, {
