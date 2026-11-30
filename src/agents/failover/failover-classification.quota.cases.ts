@@ -28,9 +28,11 @@ export const quotaExhaustionCases: readonly QuotaExhaustionCase[] = [
   },
   {
     id: "quota-body-zai-1113",
+    // Same shape the original carry matched: a string code nested under error. A bare
+    // numeric 1113 is upstream's auth classification, which already advances the fallback.
     signal: {
       status: 429,
-      message: '{"code":1113,"msg":"Insufficient balance or no resource package"}',
+      message: '{"error":{"code":"1113","message":"Insufficient balance or no resource package"}}',
     },
     expected: "quota",
   },
