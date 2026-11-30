@@ -97,7 +97,6 @@ export function getFollowupQueue(
   // Assign unconditionally: flipping the gate off live must reach existing queues, or the tool
   // gate (reading live config) passes while old queues still hold expired windows.
   mailbox.wrapperGateSettings = settings.wrapperGate;
-  trimSummaryElisionsToCap(mailbox);
   return mailbox;
 }
 
