@@ -15,6 +15,10 @@ import {
   resolveFailoverStatus,
 } from "../../failover-error.js";
 import {
+  classifyProviderUsageLimit,
+  resolveAdvanceOnQuotaExhausted,
+} from "../../failover/classification-rules.js";
+import {
   hasLongWindowRateLimitEvidence,
   hasOrganizationTpmRateLimitEvidence,
 } from "../../failover/retry-evidence.js";
@@ -334,6 +338,7 @@ export function createEmbeddedRunFailoverRetryController(input: {
           | "connection_retry_disabled"
           | "transient_retry_disabled"
           | "long_window_rate_limit"
+          | "quota_exhausted"
           | "retry_budget_exhausted"
           | "retry_delay_unavailable"
           | "retry_delay_exceeds_cap"
@@ -372,6 +377,19 @@ export function createEmbeddedRunFailoverRetryController(input: {
         return false;
       }
       const rateLimit = retry.reason === "rate_limit";
+      // Plan-quota exhaustion is not a short rate limit. When the operator opts in, decline
+      // the same-model wait so the fallback chain can advance instead of backing off.
+      if (
+        rateLimit &&
+        resolveAdvanceOnQuotaExhausted(params.config) &&
+        classifyProviderUsageLimit({
+          code: retry.code,
+          message: retry.message,
+        }) === "quota"
+      ) {
+        recordDecision("rejected", "quota_exhausted");
+        return false;
+      }
       sharedTpmFallback =
         rateLimit &&
         fallbackConfigured &&
