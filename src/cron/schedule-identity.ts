@@ -1,4 +1,4 @@
-import { stableStringify } from "@openclaw/normalization-core";
+import { stableJsonValue } from "@openclaw/normalization-core";
 import {
   asSafeIntegerInRange,
   parseStrictFiniteNumber,
@@ -128,7 +128,7 @@ export function tryCronScheduleIdentity(job: CronScheduleIdentityInput): string 
   return JSON.stringify({
     version: 2,
     enabled: typeof job.enabled === "boolean" ? job.enabled : true,
-    schedule: schedule.kind === "event" ? JSON.parse(stableStringify(schedule)) : schedule,
+    schedule: schedule.kind === "event" ? stableJsonValue(schedule) : schedule,
     pacing,
     hasTrigger: job.trigger !== undefined && job.trigger !== null,
     ...(streamSandbox ? { streamSandbox } : {}),
