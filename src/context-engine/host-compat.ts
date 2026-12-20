@@ -26,6 +26,7 @@ export const OPENCLAW_EMBEDDED_CONTEXT_ENGINE_HOST = {
     "bootstrap",
     "assemble-before-prompt",
     "after-turn",
+    "agent-end-context-engine-turn-v1",
     "maintain",
     "compact",
     "runtime-llm-complete",

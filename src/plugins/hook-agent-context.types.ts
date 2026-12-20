@@ -50,6 +50,7 @@ export type PluginHookAgentContext = PluginHookContextWindow & {
   trigger?: string;
   toolNames?: readonly string[];
   completedTurn?: { sessionId: string; entryId: string };
+  contextEngineTurn?: { logicalTurnId: string; enginePluginId?: string };
   channelId?: string;
   inputProvenance?: InputProvenance;
   readonly turnTainted?: boolean | "unknown";

@@ -44,6 +44,7 @@ export type ContextEngineHostCapability =
   | "bootstrap"
   | "assemble-before-prompt"
   | "after-turn"
+  | "agent-end-context-engine-turn-v1"
   | "maintain"
   | "compact"
   | "runtime-llm-complete"
