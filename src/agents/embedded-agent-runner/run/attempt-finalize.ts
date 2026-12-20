@@ -1,4 +1,7 @@
-import { OPENCLAW_EMBEDDED_CONTEXT_ENGINE_HOST } from "../../../context-engine/host-compat.js";
+import {
+  OPENCLAW_EMBEDDED_CONTEXT_ENGINE_HOST,
+  supportsContextEngineDurableTurnAdvancement,
+} from "../../../context-engine/host-compat.js";
 import { createAbortError } from "../../../infra/abort-signal.js";
 import { freezeDiagnosticTraceContext } from "../../../infra/diagnostic-trace-context.js";
 import { formatErrorMessage } from "../../../infra/errors.js";
@@ -213,11 +216,13 @@ export async function completeEmbeddedAttemptAfterTurn(
   const contextEngineAfterTurnCheckpoint = sessionRuntime.contextGuards.getAfterTurnCheckpoint();
   const { lastCallUsage, promptCache, compactionOccurredThisAttempt } = settled;
   const { beforeAgentFinalizeRevisionReason } = prompt;
+  let contextEngineTurn: { logicalTurnId: string; enginePluginId?: string } | undefined;
 
   if (activeContextEngine && !beforeAgentFinalizeRevisionReason) {
+    const recordContextEngineTurnCandidate = attempt.onContextEngineTurnCandidate;
     const lifecycleState = projectAgentRunAttemptTerminal(executionState.terminal);
     let terminalEntryId: string | null | undefined;
-    if (attempt.onContextEngineTurnCandidate) {
+    if (recordContextEngineTurnCandidate) {
       terminalEntryId = null;
       let entryId = sessionManager.getLeafId();
       while (entryId) {
@@ -249,7 +254,7 @@ export async function completeEmbeddedAttemptAfterTurn(
       messagesSnapshot,
       prePromptMessageCount: contextEngineAfterTurnCheckpoint ?? prePromptMessageCount,
       tokenBudget: attempt.contextTokenBudget,
-      turnCandidate: attempt.onContextEngineTurnCandidate
+      turnCandidate: recordContextEngineTurnCandidate
         ? {
             admission: attempt.userTurnTranscriptRecorder?.getAdmissionReceipt(),
             terminalEntryId,
@@ -257,10 +262,19 @@ export async function completeEmbeddedAttemptAfterTurn(
               sessionManager,
               terminalEntryId,
             ),
-            record: attempt.onContextEngineTurnCandidate,
+            record: (facts) => {
+              recordContextEngineTurnCandidate(facts);
+              if (supportsContextEngineDurableTurnAdvancement(activeContextEngine)) {
+                const ownerPluginId = resolveActiveContextEnginePluginId();
+                contextEngineTurn = {
+                  logicalTurnId: facts.boundary.admission.logicalTurnId,
+                  ...(ownerPluginId ? { enginePluginId: ownerPluginId } : {}),
+                };
+              }
+            },
           }
         : undefined,
-      runtimeContext: attempt.onContextEngineTurnCandidate
+      runtimeContext: recordContextEngineTurnCandidate
         ? undefined
         : buildAfterTurnRuntimeContextFromUsage({
             attempt,
@@ -390,6 +404,7 @@ export async function completeEmbeddedAttemptAfterTurn(
           sessionAgentId,
           freezeDiagnosticTraceContext(diagnosticTrace),
         ),
+        ...(contextEngineTurn ? { contextEngineTurn } : {}),
         modelProviderId: attempt.provider,
         modelId: attempt.modelId,
         agentHarnessId: "openclaw",
