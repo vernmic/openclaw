@@ -22,6 +22,7 @@ import {
   resolveCommandSessionEntryForKey,
 } from "./commands-session-store.js";
 import type { CommandHandler } from "./commands-types.js";
+import { readChannelSourceTurnId } from "./source-turn-id.js";
 
 type AbortTarget = {
   agentId: string;
@@ -216,14 +217,19 @@ async function executeNextCommand(params: Parameters<CommandHandler>[0]) {
       killed = "killed" in result ? result.killed : 0;
     }
   }
-  const queued = capture.controller.queuedInputs.length;
+  const ownTurnId = readChannelSourceTurnId(params.rootCtx ?? params.ctx);
+  const queued = capture.controller.queuedInputs.filter(
+    (input) =>
+      !(input.protocolRunId && input.protocolRunId === params.opts?.runId) &&
+      !(input.sourceTurnId && input.sourceTurnId === ownTurnId),
+  ).length;
   if (!outcome.aborted && queued === 0) {
     return commandReply("No active turn to end. Agent is idle, nothing queued.");
   }
   const suffix = killed > 0 ? ` Stopped ${killed} sub-agent${killed === 1 ? "" : "s"}.` : "";
   return commandReply(
     queued > 0
-      ? `⚙️ Turn ended. Busy again with ${queued} queued items.${suffix}`
+      ? `⚙️ Turn ended. Busy again with ${queued} queued ${queued === 1 ? "item" : "items"}.${suffix}`
       : `⚙️ Turn ended. Agent is idle, nothing queued.${suffix}`,
   );
 }

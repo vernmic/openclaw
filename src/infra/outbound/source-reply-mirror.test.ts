@@ -196,6 +196,36 @@ it("mirrors a cross-conversation send as display-only when the gate is on", asyn
 });
 
 it.each([
+  ["the setting is absent", { cfg: {} }],
+  ["the send has no session", { sessionKey: " " }],
+  ["the action is not a send", { action: "react" }],
+  ["the text is empty", { actionParams: { target: "user-1", message: "" } }],
+  ["the delivery failed", { deliveredPayload: { ok: false, messageId: "attempt-id" } }],
+  [
+    "the delivery was partial",
+    { deliveredPayload: { ok: false, sentBeforeError: true, messageId: "partial-receipt" } },
+  ],
+] as const)("does not mirror a cross-conversation send when %s", async (_label, overrides) => {
+  const params = {
+    ...direct,
+    cfg: { messages: { mirrorCrossConversationSends: true } },
+    deliveredPayload: { ok: true, messageId: "sent-elsewhere", channelId: "other-chat" },
+    ...overrides,
+  };
+  await expect(mirrorDeliveredSourceReplyToTranscript(params as never)).resolves.toBe(false);
+  expect(transcriptMocks.append).not.toHaveBeenCalled();
+});
+
+it("mirrors a reply in its own chat once when the cross-conversation gate is on", async () => {
+  await mirrorDeliveredSourceReplyToTranscript({
+    ...direct,
+    cfg: { messages: { mirrorCrossConversationSends: true } },
+    deliveredPayload: { ok: true, messageId: "sent-here", channelId: "user-1" },
+  });
+  expect(transcriptMocks.append).toHaveBeenCalledTimes(1);
+});
+
+it.each([
   ["topic reply", { ...topic, deliveredPayload: topicDelivery }, "topic reply"],
   [
     "location without untrusted place labels",

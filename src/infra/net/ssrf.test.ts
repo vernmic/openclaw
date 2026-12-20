@@ -269,6 +269,30 @@ describe("configured TCP keepalive", () => {
       ),
     ).toEqual({ lookup: "pinned", keepAlive: true, keepAliveInitialDelay: 15_000 });
   });
+
+  it.each([
+    ["the exact host", "z.ai", ["z.ai"], true],
+    ["a subdomain in another case", "API.Z.AI", ["z.ai"], true],
+    ["a leading dot and spaces in the entry", "api.z.ai", [" .z.ai "], true],
+    ["a lookalike host", "evilz.ai", ["z.ai"], false],
+    ["a host that only contains the entry", "z.ai.example.com", ["z.ai"], false],
+    ["blank entries", "api.z.ai", ["", " ", "."], false],
+    ["a later entry", "open.bigmodel.cn", ["z.ai", "bigmodel.cn"], true],
+  ])("matches %s", (_label, host, hosts, expected) => {
+    const connect = { lookup: "pinned" };
+    const result = resolveTcpKeepAliveConnect(host, { hosts }, connect);
+    expect(result?.keepAlive === true).toBe(expected);
+    expect(result?.lookup).toBe("pinned");
+    expect(connect).toEqual({ lookup: "pinned" });
+  });
+
+  it("uses the default delay and keeps an explicit zero", () => {
+    const delay = (initialDelayMs?: number) =>
+      resolveTcpKeepAliveConnect("z.ai", { hosts: ["z.ai"], initialDelayMs }, undefined)
+        ?.keepAliveInitialDelay;
+    expect(delay()).toBe(15_000);
+    expect(delay(0)).toBe(0);
+  });
 });
 
 describe("TCP keepalive settings reader", () => {
