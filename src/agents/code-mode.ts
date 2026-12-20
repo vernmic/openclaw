@@ -14,6 +14,12 @@ import {
   isAgentToolExecutionAvailable,
 } from "./agent-tool-availability.js";
 import type { HookContext } from "./agent-tools.before-tool-call.js";
+import {
+  appendWrapperGateWarning,
+  resolveWrapperGateCodeModeBoundary,
+  wrapperGatePostExecNote,
+} from "./agent-tools.before-tool-call.wrapper-gate.js";
+import { buildBlockedToolResult } from "./agent-tools.before-tool-call.wrapper.js";
 import { CODE_MODE_NODES_TOOL_ID, isCodeModeSwarmAvailable } from "./code-mode-bridge.js";
 import type { CodeModeConfig } from "./code-mode-config.types.js";
 import {
@@ -396,6 +402,7 @@ export function createCodeModeTools(
   const runtimeRefresh = captureAgentPluginRuntimeRefresh();
   const config =
     ctx.codeModeConfig ?? resolveCodeModeConfig(ctx.runtimeConfig ?? ctx.config, ctx.agentId);
+  const gateConfig = ctx.runtimeConfig ?? ctx.config;
   const resultBudget = resolveToolResultBudget(ctx.modelContextWindowTokens);
   const formatResult = (
     rawResult: Awaited<ReturnType<typeof runCodeModeExec | typeof runWait>>,
@@ -455,6 +462,18 @@ export function createCodeModeTools(
     ) => {
       runtimeRefresh.assertCurrent();
       ctx.abortSignal?.throwIfAborted();
+      const gateBoundary = resolveWrapperGateCodeModeBoundary({
+        config: gateConfig,
+        sessionKey: ctx.sessionKey,
+        now: Date.now(),
+      });
+      if (gateBoundary.action === "refuse") {
+        return buildBlockedToolResult({
+          reason: gateBoundary.reason,
+          deniedReason: "wrapper-gate-deadline",
+        }) as never;
+      }
+      const gateExecStartedAt = Date.now();
       const input = readCode(args);
       let runtime: ToolSearchRuntime | undefined;
       const start = ctx.runId
@@ -488,7 +507,13 @@ export function createCodeModeTools(
       if (start && catalogCalls > 0 && runtime?.completedReadCalls === catalogCalls) {
         start.codeModeReadResult = getInternalToolResultProvenance(formatted);
       }
-      return formatted;
+      const gateNote = wrapperGatePostExecNote({
+        config: gateConfig,
+        sessionKey: ctx.sessionKey,
+        execStartedAt: gateExecStartedAt,
+        now: Date.now(),
+      });
+      return gateNote ? appendWrapperGateWarning(formatted as never, gateNote) : formatted;
     },
   } as AnyAgentTool);
   const waitTool = markCodeModeControlTool({

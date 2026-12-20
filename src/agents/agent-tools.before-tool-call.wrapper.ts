@@ -63,6 +63,10 @@ import type {
   HookOutcome,
 } from "./agent-tools.before-tool-call.types.js";
 import {
+  appendWrapperGateWarning,
+  resolveWrapperGateToolDecision,
+} from "./agent-tools.before-tool-call.wrapper-gate.js";
+import {
   createInternalExecutionPreparer,
   readInternalExecutionControl,
 } from "./agent-tools.execution-preparer.js";
@@ -385,6 +389,23 @@ export function wrapToolWithBeforeToolCallHook(
         recordPreExecutionError(error, params, "tool_preparation");
         throw tagBeforeToolCallFailure(error, signal, "tool_preparation");
       }
+      const wrapperGateEntry = resolveWrapperGateToolDecision({
+        config: ctx?.config,
+        sessionKey: ctx?.sessionKey,
+        now: Date.now(),
+        toolName: normalizedToolName,
+      });
+      if (wrapperGateEntry.action === "refuse") {
+        return await blockToolCall({
+          reason: wrapperGateEntry.reason,
+          deniedReason: "wrapper-gate-deadline",
+          toolParams: preparedParams,
+        });
+      }
+      const wrapperGateWarningNote =
+        wrapperGateEntry.action === "warn" || wrapperGateEntry.action === "pass"
+          ? wrapperGateEntry.note
+          : undefined;
       const hookParams = normalizeCodeModeExecBeforeHookParams({ tool, params: preparedParams });
       const hookMetadata = getCodeModeExecBeforeHookMetadata({ tool, params: preparedParams });
       const attempt = ctx ? prepareToolAttempt(ctx, normalizedToolName, toolCallId) : undefined;
@@ -459,6 +480,19 @@ export function wrapToolWithBeforeToolCallHook(
           return INTERNAL_DISPOSED_RESULT;
         }
         onImplementationStart = decision.start;
+      }
+      const wrapperGateBoundary = resolveWrapperGateToolDecision({
+        config: ctx?.config,
+        sessionKey: ctx?.sessionKey,
+        now: Date.now(),
+        toolName: normalizedToolName,
+      });
+      if (wrapperGateBoundary.action === "refuse") {
+        return await blockToolCall({
+          reason: wrapperGateBoundary.reason,
+          deniedReason: "wrapper-gate-deadline",
+          toolParams: executeParams,
+        });
       }
       const eventBase = buildEventBase(executeParams);
       const recordProgress = captureDiagnosticToolProgress(eventBase);
@@ -591,7 +625,12 @@ export function wrapToolWithBeforeToolCallHook(
             }),
           );
         }
-        return result;
+        if (wrapperGateEntry.action === "warn" && !wrapperGateEntry.commit(Date.now())) {
+          return result;
+        }
+        return wrapperGateWarningNote
+          ? appendWrapperGateWarning(result, wrapperGateWarningNote)
+          : result;
       } catch (err) {
         const errorDiagnostic = resolveToolErrorDiagnostic(err, signal);
         attempt?.finishError(errorDiagnostic.terminalReason, err);
