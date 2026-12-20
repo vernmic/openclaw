@@ -15,6 +15,10 @@ import {
   resolveFailoverStatus,
 } from "../../failover-error.js";
 import {
+  classifyProviderUsageLimit,
+  resolveAdvanceOnQuotaExhausted,
+} from "../../failover/classification-rules.js";
+import {
   hasLongWindowRateLimitEvidence,
   hasOrganizationTpmRateLimitEvidence,
 } from "../../failover/retry-evidence.js";
@@ -381,6 +385,7 @@ export function createEmbeddedRunFailoverRetryController(input: {
           | "connection_fallback"
           | "transient_retry_disabled"
           | "long_window_rate_limit"
+          | "quota_exhausted"
           | "retry_budget_exhausted"
           | "retry_delay_unavailable"
           | "retry_delay_exceeds_cap"
@@ -415,6 +420,17 @@ export function createEmbeddedRunFailoverRetryController(input: {
         return false;
       }
       const rateLimit = retry.reason === "rate_limit";
+      if (
+        rateLimit &&
+        resolveAdvanceOnQuotaExhausted(params.config) &&
+        classifyProviderUsageLimit({
+          code: retry.code,
+          message: retry.message,
+        }) === "quota"
+      ) {
+        recordDecision("rejected", "quota_exhausted");
+        return false;
+      }
       retries.sharedTpmFallback =
         rateLimit &&
         hasFallback &&

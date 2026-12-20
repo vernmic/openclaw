@@ -1,4 +1,5 @@
 import { normalizeOptionalLowercaseString } from "@openclaw/normalization-core/string-coerce";
+import type { OpenClawConfig } from "../../config/types.openclaw.js";
 import { isTransientNetworkError } from "../../infra/retryable-network-errors.js";
 import {
   extractLeadingHttpStatus,
@@ -460,4 +461,66 @@ export function isUnsupportedImageInputErrorMessage(raw: string | undefined): bo
     /\bunsupported image input\b/.test(normalized) ||
     (/\bno endpoints found\b/.test(normalized) && /\bsupport image input\b/.test(normalized))
   );
+}
+export type ProviderUsageLimitKind = "quota" | "rate_limit" | "other";
+const ZAI_PLAN_QUOTA_CODE = "1308";
+const ZAI_PLAN_QUOTA_CODE_RE = /["']code["']\s*:\s*["']?1308\b/;
+const QUOTA_EXHAUSTION_TOKENS: ReadonlySet<string> = new Set([
+  ZAI_PLAN_QUOTA_CODE,
+  "1309",
+  "1310",
+  "1311",
+  "1314",
+  "1316",
+  "1317",
+  "1318",
+  "1319",
+  "1320",
+  "1321",
+  "1113",
+  "insufficient_quota",
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "organization_usage_limit_exceeded",
+  "quota_exceeded",
+]);
+function normalizeQuotaToken(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim().toLowerCase();
+  if (!trimmed || trimmed.length > 128) {
+    return undefined;
+  }
+  return trimmed.replaceAll("-", "_");
+}
+function isExactQuotaToken(raw: string | undefined): boolean {
+  const token = normalizeQuotaToken(raw);
+  return token !== undefined && QUOTA_EXHAUSTION_TOKENS.has(token);
+}
+export function classifyProviderUsageLimit(
+  signal: Pick<FailoverSignal, "status" | "code" | "errorType" | "message" | "details">,
+): ProviderUsageLimitKind {
+  const parsed = parseApiErrorInfo(signal.message);
+  const quota =
+    isExactQuotaToken(signal.code) ||
+    isExactQuotaToken(signal.errorType) ||
+    isExactQuotaToken(parsed?.code) ||
+    isExactQuotaToken(parsed?.type) ||
+    signal.details?.some((detail) => isExactQuotaToken(detail)) === true ||
+    ZAI_PLAN_QUOTA_CODE_RE.test(signal.message ?? "");
+  if (quota) {
+    return "quota";
+  }
+  const parsedStatus = parsed?.httpCode !== undefined ? Number(parsed.httpCode) : undefined;
+  const status = signal.status ?? (Number.isFinite(parsedStatus) ? parsedStatus : undefined);
+  if (
+    status === 429 ||
+    classifyFailoverReasonFromCode(signal.code) === "rate_limit" ||
+    isRateLimitErrorMessage(signal.message ?? "")
+  ) {
+    return "rate_limit";
+  }
+  return "other";
+}
+export function resolveAdvanceOnQuotaExhausted(cfg: OpenClawConfig | undefined): boolean {
+  return cfg?.agents?.defaults?.embeddedAgent?.advanceOnQuotaExhausted === true;
 }
