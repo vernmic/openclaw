@@ -125,6 +125,7 @@ async function executeClaim(
     releaseSessionControllerClaim(claim);
     return;
   }
+  delete queue.wrapperGateWindow;
   const cancellation = createAggregateCancellation(sources);
   const aggregateOwner = resolveAggregateOwner(sources);
   const adopt = async () => {

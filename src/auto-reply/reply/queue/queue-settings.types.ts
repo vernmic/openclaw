@@ -2,6 +2,7 @@ import type { QueueMode } from "../../../../packages/gateway-protocol/src/schema
 import type { SessionEntry } from "../../../config/sessions/types.js";
 import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import type { QueueDropPolicy } from "../../../config/types.queue.js";
+import type { WrapperGateSettings, WrapperGateWindow } from "./wrapper-gate.js";
 
 export type { QueueDropPolicy } from "../../../config/types.queue.js";
 
@@ -10,6 +11,12 @@ export type QueueSettings = {
   debounceMs?: number;
   cap?: number;
   dropPolicy?: QueueDropPolicy;
+  wrapperGate?: WrapperGateSettings;
+};
+
+export type GateState = {
+  wrapperGateSettings?: WrapperGateSettings;
+  wrapperGateWindow?: WrapperGateWindow;
 };
 
 export type ResolveQueueSettingsParams = {

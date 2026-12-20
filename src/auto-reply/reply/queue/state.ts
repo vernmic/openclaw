@@ -98,6 +98,7 @@ export function getFollowupQueue(
   mailbox.cap =
     typeof settings.cap === "number" && settings.cap > 0 ? Math.floor(settings.cap) : mailbox.cap;
   mailbox.dropPolicy = settings.dropPolicy ?? mailbox.dropPolicy;
+  mailbox.wrapperGateSettings = settings.wrapperGate;
   return mailbox;
 }
 
