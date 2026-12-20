@@ -354,10 +354,12 @@ export async function createTelegramBotCore(
   handlers.register(nativeCommandCallbackDispatcher);
 
   const originalStop = bot.stop.bind(bot);
+  opts.accountAbortSignal?.throwIfAborted();
   const threadBindingManager = threadBindingPolicy.enabled
     ? await createTelegramThreadBindingManager({
         cfg,
         accountId: account.accountId,
+        replaceExisting: true,
         idleTimeoutMs: resolveThreadBindingIdleTimeoutMsForChannel(threadBindingScope),
         maxAgeMs: resolveThreadBindingMaxAgeMsForChannel(threadBindingScope),
       })
