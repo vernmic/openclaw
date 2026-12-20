@@ -21,6 +21,7 @@ import { racePromiseWithAbortSignal, raceWithTimeout } from "../../../packages/r
 import { normalizeHostname } from "./hostname.js";
 import type { EnvHttpProxyAgentProxyOptions } from "./proxy-env.js";
 import { hasTrustedHostPodmanGatewayLinkLocalExemption } from "./ssrf-trusted-host-linklocal-exemptions.js";
+import { readTcpKeepAliveSettings } from "./tcp-keepalive-config.js";
 import {
   createHttp1Agent,
   createHttp1EnvHttpProxyAgent,
@@ -617,6 +618,37 @@ function resolvePinnedDispatcherLookup(
   });
 }
 
+export function resolveTcpKeepAliveConnect(
+  hostname: string,
+  keepAlive: { hosts?: string[]; initialDelayMs?: number } | undefined,
+  connect: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  const hosts = keepAlive?.hosts;
+  if (!hosts?.length) {
+    return connect;
+  }
+  const host = normalizeHostname(hostname);
+  const matched = hosts.some((entry) => {
+    const suffix = normalizeHostname(entry.trim()).replace(/^\./, "");
+    return suffix.length > 0 && (host === suffix || host.endsWith("." + suffix));
+  });
+  if (!matched) {
+    return connect;
+  }
+  return {
+    ...(connect ?? {}),
+    keepAlive: true,
+    keepAliveInitialDelay: keepAlive?.initialDelayMs ?? 15_000,
+  };
+}
+
+function withConfiguredKeepAliveConnect(
+  hostname: string,
+  connect: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  return resolveTcpKeepAliveConnect(hostname, readTcpKeepAliveSettings(), connect);
+}
+
 export function createPinnedDispatcher(
   pinned: PinnedHostname,
   policy?: PinnedDispatcherPolicy,
@@ -630,7 +662,13 @@ export function createPinnedDispatcher(
 
   if (!policy || policy.mode === "direct") {
     return createHttp1Agent(
-      { ...streamTimeouts, connect: withPinnedLookup(lookup, policy?.connect) },
+      {
+        ...streamTimeouts,
+        connect: withPinnedLookup(
+          lookup,
+          withConfiguredKeepAliveConnect(pinned.hostname, policy?.connect),
+        ),
+      },
       timeoutMs,
     );
   }
