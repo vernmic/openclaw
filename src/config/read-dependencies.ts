@@ -16,6 +16,7 @@ const otherReaders = {
   browser: true,
   ui: true,
   commands: true,
+  net: true,
   skills: true,
 } as const satisfies Partial<Record<keyof OpenClawConfig, true>>;
 
