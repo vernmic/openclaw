@@ -67,6 +67,7 @@ export function buildSnapshotValidator(
 export async function createOpenClawSnapshotCopy(params: {
   database: SnapshotDatabaseRef;
   targetPath: string;
+  preserveRowIds?: boolean;
 }): Promise<{ identity: SnapshotDatabaseIdentity; path: string; userVersion: number }> {
   assertNotUpdateCapturePath(params.database.path, resolveStateDir());
   const identity = normalizeSnapshotIdentity(params.database.identity);
@@ -74,6 +75,7 @@ export async function createOpenClawSnapshotCopy(params: {
   const result = await withSessionColdBackupCustody(() =>
     createVerifiedSqliteSnapshot({
       sourcePath: params.database.path,
+      preserveRowIds: params.preserveRowIds,
       targetPath: params.targetPath,
       requireNonEmptySource: identity.role !== "generic",
       transform: async (database) => {

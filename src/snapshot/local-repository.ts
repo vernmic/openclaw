@@ -59,6 +59,12 @@ import {
   isPrivateDirectoryAlreadyExists,
 } from "./local-repository-private-directory.js";
 import {
+  assertRetainedKeep,
+  lstatIfExists,
+  removePublishedSnapshotDirectoryIfOwned,
+  rotateRetainedSnapshots,
+} from "./local-repository-retention.js";
+import {
   copySnapshotArtifact,
   hashSnapshotArtifact,
   readSnapshotManifest,
@@ -100,6 +106,7 @@ const VALIDATION_STAGING_ENTRIES = new Set([
 ]);
 type LocalSqliteSnapshotProviderOptions = {
   readonly allowedDatabaseRoles?: readonly SnapshotDatabaseIdentity["role"][];
+  readonly preserveRowIds?: boolean;
   readonly repositoryPath: string;
   readonly validationRootPath?: string;
   readonly now?: () => Date;
@@ -225,6 +232,7 @@ class LocalSqliteSnapshotProvider {
   readonly #repositoryPath: string;
   readonly #validationRootPath: string;
   readonly #now: () => Date;
+  readonly #preserveRowIds: boolean;
 
   constructor(options: LocalSqliteSnapshotProviderOptions) {
     this.#allowedDatabaseRoles = options.allowedDatabaseRoles;
@@ -233,6 +241,7 @@ class LocalSqliteSnapshotProvider {
       options.validationRootPath ?? path.dirname(this.#repositoryPath),
     );
     this.#now = options.now ?? (() => new Date());
+    this.#preserveRowIds = options.preserveRowIds === true;
   }
 
   async create(database: SnapshotDatabaseRef): Promise<SnapshotResult> {
@@ -274,6 +283,7 @@ class LocalSqliteSnapshotProvider {
       const result = await createOpenClawSnapshotCopy({
         database: { path: sourcePath, identity },
         targetPath: artifactPath,
+        preserveRowIds: this.#preserveRowIds,
       });
       applyPrivateModeSync(artifactPath, SNAPSHOT_FILE_MODE);
       const artifact = await hashSnapshotArtifact(stagingDir);
@@ -377,6 +387,20 @@ class LocalSqliteSnapshotProvider {
         await syncDirectoryIfSupported(trustedRepositoryPath).catch(() => undefined);
       }
     }
+  }
+
+  async createRetained(database: SnapshotDatabaseRef, keep: number): Promise<SnapshotResult> {
+    assertRetainedKeep(keep);
+    const snapshot = await this.create(database);
+    await rotateRetainedSnapshots({
+      snapshot,
+      snapshots: await this.list(),
+      keep,
+      repositoryPath: this.#repositoryPath,
+      resolveSnapshotDirectory: (ref) => this.#resolveSnapshotDirectory(ref),
+      assertSnapshotContents,
+    });
+    return snapshot;
   }
 
   async verify(snapshot: SnapshotRef): Promise<SnapshotVerificationResult> {
@@ -987,17 +1011,6 @@ function readPendingSnapshotIdentity(pendingPath: string): BigIntStats | undefin
   return identity;
 }
 
-async function lstatIfExists(pathname: string): Promise<BigIntStats | undefined> {
-  try {
-    return await fs.lstat(pathname, { bigint: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
 function lstatIfExistsSync(pathname: string): BigIntStats | undefined {
   try {
     return fsSync.lstatSync(pathname, { bigint: true });
@@ -1115,37 +1128,4 @@ export async function ensurePrivateSnapshotRepositoryRoot(
     );
   }
   return trustedRootPath;
-}
-
-async function removePublishedSnapshotDirectoryIfOwned(
-  directoryPath: string,
-  expectedIdentity: FileIdentityStat,
-  publishedEntries: ReadonlyMap<string, FileIdentityStat>,
-): Promise<boolean> {
-  const currentIdentity = await lstatIfExists(directoryPath);
-  if (
-    !currentIdentity ||
-    currentIdentity.isSymbolicLink() ||
-    !currentIdentity.isDirectory() ||
-    !sameFileIdentity(currentIdentity, expectedIdentity)
-  ) {
-    return false;
-  }
-  const entries = await fs.readdir(directoryPath, { withFileTypes: true });
-  for (const entry of entries) {
-    const expectedEntryIdentity = publishedEntries.get(entry.name);
-    if (!expectedEntryIdentity || entry.isSymbolicLink() || !entry.isFile()) {
-      continue;
-    }
-    const entryPath = path.join(directoryPath, entry.name);
-    const currentEntryIdentity = await fs.lstat(entryPath, { bigint: true });
-    if (sameFileIdentity(currentEntryIdentity, expectedEntryIdentity)) {
-      await fs.unlink(entryPath);
-    }
-  }
-  if ((await fs.readdir(directoryPath)).length > 0) {
-    return false;
-  }
-  await fs.rmdir(directoryPath);
-  return true;
 }
