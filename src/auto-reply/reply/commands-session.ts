@@ -48,7 +48,7 @@ import {
   rejectNonOwnerCommand,
   rejectUnauthorizedCommand,
 } from "./command-gates.js";
-import { handleStopCommand } from "./commands-session-abort.js";
+import { handleNextCommand, handleStopCommand } from "./commands-session-abort.js";
 import {
   persistCommandSession,
   sessionEntryPersistenceConflictReply,
@@ -498,4 +498,4 @@ export const handleRestartCommand: CommandHandler = defineGatewayControlCommand(
   },
 );
 
-export { handleStopCommand };
+export { handleNextCommand, handleStopCommand };

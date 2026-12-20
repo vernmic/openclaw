@@ -31,6 +31,7 @@ import { handlePluginsCommand } from "./commands-plugins.js";
 import {
   handleActivationCommand,
   handleFastCommand,
+  handleNextCommand,
   handleRestartCommand,
   handleSendPolicyCommand,
   handleSessionCommand,
@@ -88,6 +89,7 @@ export function loadCommandHandlers(): CommandHandler[] {
     handleDebugCommand,
     handleModelsCommand,
     handleStopCommand,
+    handleNextCommand,
     handleCompactCommand,
   ];
 }
