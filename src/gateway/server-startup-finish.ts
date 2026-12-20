@@ -742,6 +742,8 @@ export async function finishGatewayStartup(params: {
         }),
       );
     }
+    const { startGatewayAgentDatabaseSnapshots } = await import("./server-agent-db-snapshots.js");
+    registerGatewayLifetimeSidecars(startGatewayAgentDatabaseSnapshots(runtime, log));
     const startupInstallPaths = [
       ...Object.values(pluginMetadataSnapshot?.index.installRecords ?? {}).flatMap((record) =>
         record.installPath ? [record.installPath] : [],
