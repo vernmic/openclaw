@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { handleNextCommand, handleStopCommand } from "./commands-session-abort.js";
 import { buildPluginsCommandParams } from "./commands.test-harness.js";
+import { setChannelSourceTurnId } from "./source-turn-id.js";
 
 const mocks = vi.hoisted(() => ({
   abort: vi.fn(),
@@ -134,4 +135,45 @@ it("is never taken by the stop recognizer", async () => {
   expect(await handleStopCommand(paramsFor("/interrupt"), true)).toBeNull();
   expect(await handleStopCommand(paramsFor("stop"), true)).toBeNull();
   expect(await handleNextCommand(paramsFor("stop"), true)).toBeNull();
+});
+
+function captureQueued(queuedInputs: object[]) {
+  mocks.capture.mockImplementation((p: object) => ({
+    ...p,
+    controller: { queuedInputs },
+    requestRunIds: new Set(["run-a"]),
+  }));
+}
+
+it("does not count its own message, matched by run id", async () => {
+  captureQueued([{ protocolRunId: "run-next" }]);
+  const params = paramsFor();
+  params.opts = { ...params.opts, runId: "run-next" };
+  const result = await handleNextCommand(params, true);
+  expect(result?.reply).toEqual({ text: "⚙️ Turn ended. Agent is idle, nothing queued." });
+});
+
+it("does not count its own message, matched by channel turn id", async () => {
+  captureQueued([{ sourceTurnId: "telegram:77" }, { sourceTurnId: "telegram:78" }]);
+  const params = paramsFor();
+  setChannelSourceTurnId(params.rootCtx ?? params.ctx, "telegram:77");
+  const result = await handleNextCommand(params, true);
+  expect(result?.reply).toEqual({ text: "⚙️ Turn ended. Busy again with 1 queued item." });
+});
+
+it("still counts messages that carry no ids", async () => {
+  captureQueued([{}, { protocolRunId: undefined, sourceTurnId: undefined }]);
+  const result = await handleNextCommand(paramsFor(), true);
+  expect(result?.reply).toEqual({ text: "⚙️ Turn ended. Busy again with 2 queued items." });
+});
+
+it("reports an idle chat when only its own message is queued and no turn runs", async () => {
+  captureQueued([{ protocolRunId: "run-next" }]);
+  mocks.abort.mockReturnValue({
+    completed: Promise.resolve({ aborted: false, alreadyFinalizing: false }),
+  });
+  const params = paramsFor();
+  params.opts = { ...params.opts, runId: "run-next" };
+  const result = await handleNextCommand(params, true);
+  expect(result?.reply).toEqual({ text: "No active turn to end. Agent is idle, nothing queued." });
 });
