@@ -10,6 +10,20 @@ export function stableStringify(
   return stringifyStableValue(value, new WeakSet(), normalizeString);
 }
 
+export function stableJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => stableJsonValue(entry));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([key, entry]) => [key, stableJsonValue(entry)]),
+    );
+  }
+  return value;
+}
+
 export function writeStableStringify(
   value: unknown,
   write: StableStringWriter,

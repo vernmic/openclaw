@@ -1,5 +1,5 @@
 import type { GetPromptResult } from "@modelcontextprotocol/client";
-import { stableStringify } from "@openclaw/normalization-core";
+import { stableJsonValue } from "@openclaw/normalization-core";
 import { isRecord } from "@openclaw/normalization-core/record-coerce";
 import { createMcpStructuredContentMirrorMatcher } from "./mcp-structured-mirror.js";
 import type { AgentToolResult } from "./runtime/index.js";
@@ -146,7 +146,7 @@ function projectMcpCallToolResultContent(
   if (isRecord(structuredContent)) {
     try {
       const isStructuredMirror = createMcpStructuredContentMirrorMatcher(structuredContent);
-      const structuredJson = JSON.stringify(JSON.parse(stableStringify(structuredContent)));
+      const structuredJson = JSON.stringify(stableJsonValue(structuredContent));
       const structuredText = `structuredContent:\n${structuredJson}`;
       return {
         content: [
