@@ -397,7 +397,7 @@ function isUint16Integer(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff;
 }
 
-function parseArgs(args: string[]): AcpServerOptions | undefined {
+export function parseArgs(args: string[]): AcpServerOptions | undefined {
   const opts: AcpServerOptions = {};
   let tokenFile: string | undefined;
   let passwordFile: string | undefined;
@@ -449,6 +449,14 @@ function parseArgs(args: string[]): AcpServerOptions | undefined {
     }
     if (arg === "--no-prefix-cwd") {
       opts.prefixCwd = false;
+      continue;
+    }
+    if (arg === "--ignore-session-mcp") {
+      opts.ignoreSessionMcpServers = true;
+      continue;
+    }
+    if (arg === "--deliver") {
+      opts.deliverReplies = true;
       continue;
     }
     if (arg === "--provenance") {
@@ -505,6 +513,8 @@ Options:
   --reset-session         Reset the session key before first use
   --no-prefix-cwd         Do not prefix prompts with the working directory
   --provenance <mode>     ACP provenance mode: off, meta, or meta+receipt
+  --ignore-session-mcp    Accept per-session MCP servers by ignoring them (nothing is started)
+  --deliver               Deliver replies to the session's channel unless a prompt says otherwise
   --verbose, -v           Verbose logging to stderr
   --help, -h              Show this help message
 `);

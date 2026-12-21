@@ -94,3 +94,17 @@ it("formats client errors with formatErrorMessage instead of String(err) (#83904
   expect(errors()).toContain('{"code":42,"why":"boom"}');
   expect(defaultRuntime.exit).toHaveBeenCalledWith(1);
 });
+
+it("forwards --ignore-session-mcp and --deliver, both off by default", async () => {
+  await parseAcp([]);
+  expect(serveAcpGateway.mock.calls[0]?.[0]).toMatchObject({
+    ignoreSessionMcpServers: false,
+    deliverReplies: false,
+  });
+  await parseAcp(["--ignore-session-mcp", "--deliver", "--session", "agent:main:main"]);
+  expect(serveAcpGateway.mock.calls[1]?.[0]).toMatchObject({
+    ignoreSessionMcpServers: true,
+    deliverReplies: true,
+    defaultSessionKey: "agent:main:main",
+  });
+});

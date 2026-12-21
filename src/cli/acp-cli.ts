@@ -21,6 +21,16 @@ export function registerAcpCli(program: Command) {
     .option("--reset-session", "Reset the session key before first use", false)
     .option("--no-prefix-cwd", "Do not prefix prompts with the working directory")
     .option("--provenance <mode>", "ACP provenance mode: off, meta, or meta+receipt")
+    .option(
+      "--ignore-session-mcp",
+      "Accept per-session MCP servers from the client by ignoring them (nothing is started)",
+      false,
+    )
+    .option(
+      "--deliver",
+      "Deliver replies to the session's channel unless a prompt says otherwise",
+      false,
+    )
     .option("-v, --verbose", "Verbose logging to stderr", false)
     .addHelpText("after", () => formatDocsHelp("/cli/acp"))
     .action(async (opts) => {
@@ -41,6 +51,8 @@ export function registerAcpCli(program: Command) {
           resetSession: Boolean(opts.resetSession),
           prefixCwd: opts.prefixCwd !== false,
           provenanceMode,
+          ignoreSessionMcpServers: Boolean(opts.ignoreSessionMcp),
+          deliverReplies: Boolean(opts.deliver),
           verbose: Boolean(opts.verbose),
         });
       } catch (err) {
