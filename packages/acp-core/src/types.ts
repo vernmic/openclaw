@@ -34,6 +34,14 @@ export type AcpServerOptions = {
   resetSession?: boolean;
   prefixCwd?: boolean;
   provenanceMode?: AcpProvenanceMode;
+  /**
+   * Accept client-supplied per-session MCP servers by dropping them (nothing is spawned or
+   * connected) instead of rejecting the session. For clients that always send their own server
+   * and cannot turn it off. Default false.
+   */
+  ignoreSessionMcpServers?: boolean;
+  /** Default chat.send `deliver` when a prompt's `_meta.deliver` is absent. Default false. */
+  deliverReplies?: boolean;
   sessionCreateRateLimit?: {
     maxRequests?: number;
     windowMs?: number;

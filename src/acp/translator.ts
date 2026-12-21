@@ -576,6 +576,18 @@ export class AcpGatewayAgent {
     if (mcpServers.length === 0) {
       return;
     }
+    if (this.opts.ignoreSessionMcpServers === true) {
+      // Names only: server entries can carry credentials in env, args or headers.
+      const names = mcpServers.map((server) =>
+        isRecord(server) && typeof server.name === "string" && server.name.trim()
+          ? JSON.stringify(server.name.trim().slice(0, 80))
+          : "(unnamed)",
+      );
+      process.stderr.write(
+        `[acp] ignoring ${mcpServers.length} per-session MCP server(s): ${names.join(", ")}\n`,
+      );
+      return;
+    }
     throw new Error(
       "ACP bridge mode does not support per-session MCP servers. Configure MCP on the OpenClaw gateway or agent instead.",
     );

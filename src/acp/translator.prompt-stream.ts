@@ -454,7 +454,8 @@ export class AcpTranslatorPromptStream {
         return { stopReason: "cancelled" };
       }
       const { message, attachments, systemInputProvenance, systemProvenanceReceipt } = input;
-      const deliver = readBool(params["_meta"], ["deliver"]);
+      const deliver =
+        readBool(params["_meta"], ["deliver"]) ?? (this.opts.deliverReplies === true || undefined);
       const subscription = this.subscribeSessionMessages(
         session.sessionId,
         session.sessionKey,
