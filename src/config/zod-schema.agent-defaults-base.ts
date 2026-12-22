@@ -132,6 +132,7 @@ export const AgentDefaultsBaseSchema = z.strictObject({
     .strictObject({
       enabled: z.boolean().optional(),
       idle: z.boolean().optional(),
+      historyGuard: z.boolean().optional(),
       keepRecentTokens: z.number().int().positive().optional(),
       postIndexSync: z.enum(["off", "async", "await"]).optional(),
       timeoutSeconds: z.number().int().positive().optional(),

@@ -424,6 +424,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "agents.defaults.compaction": "Compaction",
   "agents.defaults.compaction.enabled": "Embedded Auto-Compaction",
   "agents.defaults.compaction.idle": "Idle Compaction",
+  "agents.defaults.compaction.historyGuard": "Compaction History Guard",
   "agents.defaults.compaction.keepRecentTokens": "Compaction Keep Recent Tokens",
   "agents.defaults.compaction.postIndexSync": "Compaction Post-Index Sync",
   "agents.defaults.compaction.timeoutSeconds": "Compaction Timeout (Seconds)",

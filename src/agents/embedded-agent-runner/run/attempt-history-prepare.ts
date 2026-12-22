@@ -59,7 +59,10 @@ import { buildAfterTurnRuntimeContext } from "./attempt-prompt-helpers.js";
 import { loadAttemptSessionEntryAfterQuotaMaintenance } from "./attempt-transcript-helpers.js";
 import { projectCopiedForkMessages } from "./fork-working-context.js";
 import type { EmbeddedRunAttemptInternalParams } from "./internal-params.js";
-import { resolveEmbeddedSessionContextLimits } from "./session-context-limits.js";
+import {
+  isHistoryGuardEnabled,
+  resolveEmbeddedSessionContextLimits,
+} from "./session-context-limits.js";
 
 function boundSettledFinalizationMessages(attempt: EmbeddedRunAttemptInternalParams) {
   const timestamp = new Date(0).toISOString();
@@ -344,6 +347,7 @@ export async function prepareEmbeddedAttemptHistory(
       !cacheReadFork &&
       !isSettledTurnFinalization &&
       compactionEnabled &&
+      isHistoryGuardEnabled(attempt.config) &&
       attempt.trigger !== "memory" &&
       !activeContextEngine?.info.ownsCompaction &&
       sessionManager.getHistoryGuardPressure?.(resolveEmbeddedSessionContextLimits(attempt))

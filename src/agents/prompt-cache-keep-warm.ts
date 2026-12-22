@@ -72,7 +72,10 @@ import { resolvePromptCacheInputs } from "./embedded-agent-runner/prompt-cache-r
 import { projectGenericReplayHistory } from "./embedded-agent-runner/replay-history.js";
 import { isSameModelSnapshot } from "./embedded-agent-runner/replay-model-snapshot.js";
 import { readModelSnapshotState } from "./embedded-agent-runner/replay-session-state.js";
-import { resolveEmbeddedSessionContextLimits } from "./embedded-agent-runner/run/session-context-limits.js";
+import {
+  isHistoryGuardEnabled,
+  resolveEmbeddedSessionContextLimits,
+} from "./embedded-agent-runner/run/session-context-limits.js";
 import { resolveFastModeState } from "./fast-mode.js";
 import { nextRequestView, resolveHandoffMaxBytes } from "./harness/context-handoff.js";
 import {
@@ -751,7 +754,7 @@ async function summarizeIdleSession(params: {
   const limits = resolveEmbeddedSessionContextLimits({
     contextTokenBudget: compaction.contextWindow,
   });
-  if (manager.getHistoryGuardPressure(limits).shouldCompact) {
+  if (isHistoryGuardEnabled(cfg) && manager.getHistoryGuardPressure(limits).shouldCompact) {
     return { ok: false, error: "history guard requires compaction", cancelled: true };
   }
   // The plan reads a bounded suffix; another model's reply before it still makes this route's

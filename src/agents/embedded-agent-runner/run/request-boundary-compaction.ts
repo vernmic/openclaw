@@ -57,7 +57,10 @@ import {
   type LlmBoundaryTokenPressure,
 } from "./preemptive-compaction.js";
 import { RequestBoundaryCompactedSignal } from "./request-boundary-signal.js";
-import { resolveEmbeddedSessionContextLimits } from "./session-context-limits.js";
+import {
+  isHistoryGuardEnabled,
+  resolveEmbeddedSessionContextLimits,
+} from "./session-context-limits.js";
 
 export function createEngineRequestedCompactionBoundary(params: {
   session: AgentSession;
@@ -181,9 +184,11 @@ export function createRequestBoundaryCompaction(params: {
       return undefined;
     }
     const requestOptions = { ...options, authProfileId: params.authProfileId };
-    const historyGuard = params.session.sessionManager.getHistoryGuardPressure(
-      resolveEmbeddedSessionContextLimits({ contextTokenBudget: params.contextTokenBudget }),
-    );
+    const historyGuard = isHistoryGuardEnabled(params.postCompaction?.config)
+      ? params.session.sessionManager.getHistoryGuardPressure(
+          resolveEmbeddedSessionContextLimits({ contextTokenBudget: params.contextTokenBudget }),
+        )
+      : { shouldCompact: false, historyDropped: false };
     const assertActive = () => {
       requestOptions.signal?.throwIfAborted();
       params.assertActive();

@@ -1,4 +1,5 @@
 import type { SessionModelContextLimits } from "../../../config/sessions/session-history-read.types.js";
+import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import type { EmbeddedRunAttemptParams } from "./types.js";
 
 const HISTORY_GUARD_BYTES = 16 * 1024 * 1024;
@@ -17,4 +18,8 @@ export function resolveEmbeddedSessionContextLimits(
     };
   }
   return { maxBytes: HISTORY_GUARD_BYTES, maxEvents: 10_000 };
+}
+
+export function isHistoryGuardEnabled(config: OpenClawConfig | undefined): boolean {
+  return config?.agents?.defaults?.compaction?.historyGuard !== false;
 }
