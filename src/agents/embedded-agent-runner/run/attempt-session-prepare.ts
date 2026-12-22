@@ -66,7 +66,10 @@ import {
   reconcilePrePersistedCurrentUserTurn,
 } from "./pre-persisted-user-turn.js";
 import { resolveSessionBoundaryPromptCacheKey } from "./session-boundary-prompt-cache-key.js";
-import { resolveEmbeddedSessionContextLimits } from "./session-context-limits.js";
+import {
+  isHistoryGuardEnabled,
+  resolveEmbeddedSessionContextLimits,
+} from "./session-context-limits.js";
 
 export async function prepareEmbeddedAttemptAgentSession(input: {
   attempt: EmbeddedRunAttemptInternalParams;
@@ -138,6 +141,7 @@ export async function prepareEmbeddedAttemptAgentSession(input: {
     systemPrompt: input.initialSystemPrompt.trim(),
     initialHistoryGuard:
       compactionEnabled &&
+      isHistoryGuardEnabled(attempt.config) &&
       !input.activeContextEngineInfo?.ownsCompaction &&
       attempt.trigger !== "memory",
     cwd: input.effectiveCwd,

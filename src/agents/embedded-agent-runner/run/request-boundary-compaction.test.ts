@@ -599,6 +599,28 @@ describe("history guard compaction at the request boundary", () => {
     },
   );
 
+  it("does not compact for saved history when compaction.historyGuard is false", async () => {
+    const { scope, writer } = await stored();
+    for (let i = 0; i < 16; i++) {
+      await appendTurn(writer, i);
+    }
+    const manager = await open(scope);
+    expect(manager.getHistoryGuardPressure({ maxBytes: 65_536, maxEvents: 40 }).shouldCompact).toBe(
+      true,
+    );
+    const f = await fixture({
+      history: manager,
+      initialHistoryGuard: false,
+      model: guardModel,
+      contextTokenBudget: 128_000,
+      settingsManager: settings(),
+      config: { agents: { defaults: { compaction: { historyGuard: false } } } },
+    });
+    await expect(f.prepareRequest(100)).resolves.toBeUndefined();
+    expect(requests).toHaveLength(0);
+    expect(completedCompactions(f.events)).toEqual([]);
+  });
+
   it("retains adjacent model and thinking state after a guarded checkpoint and reopen", async () => {
     const { scope, writer } = await stored();
     await appendTurn(writer, 0);
