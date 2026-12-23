@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
@@ -24,6 +25,7 @@ import {
   setTranscriptActivity,
 } from "../config/sessions/session-cold-storage.test-support.js";
 import { buildBackupArchivePath } from "../infra/backup-archive-path-policy.js";
+import { createPrivateSqliteDirectory } from "../infra/sqlite-private-directory.js";
 import * as snapshots from "../infra/sqlite-snapshot.js";
 import { deleteSessionEntry } from "../plugin-sdk/session-store-runtime.js";
 import { withEnvAsync } from "../test-utils/env.js";
@@ -335,6 +337,71 @@ it.each(["append", "create", "publish", "roll", "delete"] as const)(
     ).toEqual(log.records.map((row) => row.seq));
     expect(capture).toHaveBeenCalledOnce();
     expect(mutated).toBe(true);
+  },
+);
+
+// Win32 refuses an unprefixed directory from 248 characters (ENAMETOOLONG) and any
+// unprefixed path from 260 characters (ENOENT), so each length fails differently.
+it.runIf(process.platform === "win32").each([{ stagingLength: 257 }, { stagingLength: 262 }])(
+  "snapshots trajectory logs when their staging directory is $stagingLength characters long",
+  async ({ stagingLength }) => {
+    const fixture = await createColdFixture();
+    const target = { ...fixture.scope, sessionId: currentId };
+    const recorder = await createTrajectoryRuntimeRecorder({
+      ...target,
+      sessionTarget: target,
+      runId: "long-path",
+    });
+    if (!recorder) {
+      throw new Error("Missing trajectory recorder");
+    }
+    recorder.recordEvent("session.ended");
+    await recorder.flush();
+    const log = await readTrajectoryLog(trajectoryLogPath(fixture.sourcePath, currentId));
+    if (!log?.records.length) {
+      throw new Error("Missing trajectory log");
+    }
+
+    const stagingSuffix = path.join(`.tmp-${"0".repeat(36)}`, ".trajectory-backup-XXXXXX");
+    // The snapshot policy refuses a shared temp directory, so use the real profile.
+    const root = await fs.mkdtemp(path.join(os.userInfo().homedir, "openclaw-long-staging-"));
+    const parent = path.join(root, "private");
+    const padding = stagingLength - path.join(parent, "x", stagingSuffix).length + 1;
+    expect(padding).toBeGreaterThan(0);
+    const repositoryPath = path.join(parent, "x".repeat(padding));
+    const stagingPath = path.join(repositoryPath, stagingSuffix);
+    expect(stagingPath).toHaveLength(stagingLength);
+
+    const staged: string[] = [];
+    const copyFile = fs.copyFile;
+    const copy = vi.spyOn(fs, "copyFile").mockImplementation(async (source, copied, mode) => {
+      staged.push(path.win32.resolve(String(copied)).replace(/^\\\\\?\\/u, ""));
+      return copyFile(source, copied, mode);
+    });
+    try {
+      await createPrivateSqliteDirectory(parent);
+      const provider = createLocalSqliteSnapshotProvider({ repositoryPath });
+      const snapshot = await provider.create({ path: fixture.sourcePath, identity });
+      // The staged log is the longest path below the repository.
+      const stagedLog = staged.find((file) => file.endsWith(".log"));
+      expect(stagedLog).toHaveLength(
+        stagingLength + path.join(path.sep, "logs", `${"0".repeat(64)}.log`).length,
+      );
+
+      const restoredPath = path.join(parent, "restored.sqlite");
+      await provider.restoreFresh(snapshot.ref, restoredPath);
+      using restored = new DatabaseSync(restoredPath, { readOnly: true });
+      expect(
+        restored
+          .prepare("SELECT seq FROM trajectory_runtime_events WHERE session_id = ? ORDER BY seq")
+          .all(currentId),
+      ).toEqual(log.records.map(({ seq }) => ({ seq })));
+      await expect(fs.readdir(repositoryPath)).resolves.toEqual([path.basename(snapshot.ref.path)]);
+    } finally {
+      copy.mockRestore();
+      // rmSync cannot delete paths this long, so the shared temp tracker is not used here.
+      await fs.rm(root, { recursive: true, force: true });
+    }
   },
 );
 
