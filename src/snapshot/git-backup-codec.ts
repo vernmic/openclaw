@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { finished } from "node:stream/promises";
 import { openNodeSqliteDatabase } from "../infra/node-sqlite.js";
 import { applyPrivateModeSync } from "../infra/private-mode.js";
+import { retireSqliteDatabaseAdmissionForPath } from "../infra/sqlite-database-admission.js";
 import { repairCanonicalSqliteIndexes } from "../infra/sqlite-index-schema.js";
 import { assertSqliteIntegrity } from "../infra/sqlite-integrity.js";
 import { createPrivateSqliteTempDirectory } from "../infra/sqlite-private-directory.js";
@@ -611,10 +612,10 @@ export async function restoreGitBackupDirectory(params: {
     targetDirectory,
     ".git-backup-restore-",
   );
+  const stagedPath = path.join(stagingDirectory, SNAPSHOT_SQLITE_FILENAME);
   let database: DatabaseSync | undefined;
   try {
     applyPrivateModeSync(stagingDirectory, 0o700);
-    const stagedPath = path.join(stagingDirectory, SNAPSHOT_SQLITE_FILENAME);
     const stagedHandle = await fs.open(stagedPath, "wx", 0o600);
     await stagedHandle.close();
     database = openNodeSqliteDatabase(stagedPath);
@@ -686,6 +687,7 @@ export async function restoreGitBackupDirectory(params: {
       throw new Error(`Restored Git backup does not match its table manifest: ${stagedPath}`);
     }
     database.close();
+    retireSqliteDatabaseAdmissionForPath(stagedPath);
     applyPrivateModeSync(stagedPath, 0o600);
     const artifact = await hashSnapshotArtifact(stagingDirectory);
     await publishVerifiedSqliteFile({
@@ -701,6 +703,7 @@ export async function restoreGitBackupDirectory(params: {
           validateRestoredOwner(published, publishedPath, restoreIdentity, manifest.userVersion);
         } finally {
           published.close();
+          retireSqliteDatabaseAdmissionForPath(publishedPath);
         }
       },
       afterPublish: (guard) => {
@@ -720,6 +723,7 @@ export async function restoreGitBackupDirectory(params: {
     if (database?.isOpen) {
       database.close();
     }
+    retireSqliteDatabaseAdmissionForPath(stagedPath);
     throw error;
   } finally {
     await fs.rm(stagingDirectory, { recursive: true, force: true }).catch(() => {
